@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Note Quest</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#20242b;--card:#fffdf5;--sky1:#c7efff;--sky2:#eefcff;--grass:#92d96f;--soil:#95613a}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(var(--sky1),var(--sky2) 62%,var(--grass) 62% 76%,var(--soil) 76%);overflow:hidden;color:var(--ink);user-select:none}
+button,select{font:inherit}
+#game{position:relative;width:100vw;height:100vh;min-height:650px}
+.pill{background:rgba(255,255,255,.95);border:3px solid var(--ink);border-radius:18px;padding:8px 12px;font-weight:900;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:10px;align-items:center;z-index:20;flex-wrap:wrap}
+#hud .spacer{flex:1}
+#staffCard{position:absolute;top:82px;left:50%;transform:translateX(-50%);width:min(720px,94vw);height:310px;background:rgba(255,255,255,.97);border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 rgba(0,0,0,.13);z-index:5}
+#prompt{text-align:center;font-size:18px;font-weight:900;margin-top:9px}
+#modeTag{font-size:13px;font-weight:800;opacity:.7}
+#staff{display:block;width:100%;height:250px}
+#world{position:absolute;left:0;right:0;bottom:0;height:46vh;min-height:320px;overflow:hidden}
+#ground{position:absolute;left:0;right:0;bottom:0;height:94px;background:var(--soil);border-top:8px solid #4a9b46}
+.answer{position:absolute;bottom:98px;width:11vw;min-width:76px;max-width:128px;height:70px;border:4px solid var(--ink);border-radius:18px;background:#fff1a8;font-size:clamp(19px,2.6vw,31px);font-weight:1000;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05;box-shadow:0 7px 0 rgba(0,0,0,.16)}
+#playerWrap{position:absolute;bottom:103px;left:50%;width:66px;height:82px;transform:translateX(-50%);transition:left .16s linear,bottom .16s ease;z-index:8}
+.avatar{position:absolute;inset:0}
+.face{position:absolute;left:50%;transform:translateX(-50%);border:4px solid var(--ink);background:#ffd76c}
+.face:before,.face:after{content:"";position:absolute;background:var(--ink);border-radius:50%}
+.face:before{width:7px;height:9px;left:18px;top:24px}.face:after{width:7px;height:9px;right:18px;top:24px}
+.mouth{position:absolute;width:18px;height:8px;border-bottom:4px solid var(--ink);border-radius:0 0 14px 14px;left:50%;transform:translateX(-50%);top:42px}
+.body{position:absolute;left:50%;transform:translateX(-50%);border:4px solid var(--ink)}
+#cosmeticLayer{position:absolute;inset:0;pointer-events:none;font-size:36px;z-index:9}
+.cos{position:absolute;left:50%;transform:translateX(-50%)}
+#message{position:absolute;left:50%;bottom:188px;transform:translateX(-50%);font-size:clamp(25px,5vw,46px);font-weight:1000;text-shadow:0 3px white;z-index:25;opacity:0;transition:opacity .15s;white-space:nowrap}
+#controls{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:14px;z-index:30}
+.ctrl{width:74px;height:62px;border:4px solid var(--ink);border-radius:18px;background:rgba(255,255,255,.96);font-size:31px;font-weight:1000;box-shadow:0 5px 0 rgba(0,0,0,.16)}
+.panel{position:absolute;top:70px;left:50%;transform:translateX(-50%);width:min(820px,95vw);max-height:80vh;overflow:auto;background:white;border:4px solid var(--ink);border-radius:22px;padding:16px;z-index:80;display:none;box-shadow:0 10px 0 rgba(0,0,0,.16)}
+.close{float:right;border:2px solid var(--ink);border-radius:10px;background:white;font-weight:900;padding:6px 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.cardBtn{border:3px solid var(--ink);border-radius:15px;background:#fff9d6;padding:10px;font-weight:900;cursor:pointer;text-align:left}
+.cardBtn small{display:block;font-weight:650;margin-top:3px}.owned{background:#e8ffe8}.equipped{outline:4px solid #8bdcff}
+.sectionTitle{margin:14px 0 8px;font-size:19px;font-weight:1000}
+#closetTop{display:grid;grid-template-columns:210px 1fr;gap:16px}
+#avatarStage{height:285px;border:3px solid var(--ink);border-radius:18px;background:linear-gradient(#d8f4ff,#fff);position:relative;overflow:hidden}
+#avatarStage .avatarPreview{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:105px;height:150px}
+.progressRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:8px 0}
+.bar{height:18px;background:#edf0f3;border:2px solid var(--ink);border-radius:999px;overflow:hidden}.bar>div{height:100%;background:#ffe071}
+.badge{display:inline-block;border:2px solid var(--ink);border-radius:999px;padding:5px 9px;margin:3px;font-weight:800;background:#f6f6f6}
+.quest{border:3px solid var(--ink);border-radius:14px;padding:10px;margin:8px 0;background:#f6fbff}
+.quest.done{background:#e8ffe8}
+#settingsPanel label{display:block;font-weight:900;margin:10px 0 4px}
+#settingsPanel select,#settingsPanel button{width:100%;padding:8px;border:2px solid var(--ink);border-radius:10px}
+
+/* Proper dressable characters with fixed body anchors */
+.dressCharacter{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:120px;height:155px}
+.dc-body{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);width:94px;height:92px;border:4px solid var(--ink);border-radius:48% 48% 42% 42%;background:#fff;z-index:2}
+.dc-head{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);width:76px;height:72px;border:4px solid var(--ink);border-radius:50%;background:#fff;z-index:4}
+.dc-eye{position:absolute;top:25px;width:7px;height:9px;background:var(--ink);border-radius:50%;z-index:5}
+.dc-eye.l{left:20px}.dc-eye.r{right:20px}
+.dc-mouth{position:absolute;left:50%;top:43px;transform:translateX(-50%);width:18px;height:8px;border-bottom:4px solid var(--ink);border-radius:0 0 12px 12px;z-index:5}
+.dc-nose{position:absolute;left:50%;top:36px;width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:22px solid #f28b2d;z-index:6}
+.dc-arm{position:absolute;bottom:55px;width:48px;height:5px;background:var(--ink);z-index:1;transform-origin:center}
+.dc-arm.l{left:1px;transform:rotate(-22deg)}.dc-arm.r{right:1px;transform:rotate(22deg)}
+.dc-button{position:absolute;left:50%;transform:translateX(-50%);width:7px;height:7px;background:var(--ink);border-radius:50%;z-index:4}
+.dc-button.b1{bottom:62px}.dc-button.b2{bottom:43px}.dc-button.b3{bottom:24px}
+.dc-ear{position:absolute;bottom:142px;width:24px;height:48px;border:4px solid var(--ink);border-radius:50%;background:#fff;z-index:3}
+.dc-ear.l{left:28px;transform:rotate(-8deg)}.dc-ear.r{right:28px;transform:rotate(8deg)}
+.dc-bearEar{position:absolute;bottom:137px;width:25px;height:25px;border:4px solid var(--ink);border-radius:50%;background:#c9925d;z-index:3}
+.dc-bearEar.l{left:25px}.dc-bearEar.r{right:25px}
+.dc-robotAntenna{position:absolute;left:50%;bottom:151px;transform:translateX(-50%);width:5px;height:18px;background:var(--ink);z-index:2}
+.dc-robotAntenna:after{content:"";position:absolute;top:-7px;left:-4px;width:13px;height:13px;background:#ff6565;border:3px solid var(--ink);border-radius:50%}
+.char-bunny .dc-head,.char-bunny .dc-body,.char-bunny .dc-ear{background:#fff5fb}
+.char-bear .dc-head,.char-bear .dc-body{background:#c9925d}
+.char-robot .dc-head,.char-robot .dc-body{background:#cbd7df;border-radius:18px}
+.char-penguin .dc-body{background:#2c3440}.char-penguin .dc-head{background:#2c3440}.char-penguin .dc-eye{background:white}.char-penguin .dc-mouth{border-color:white}
+.char-penguin .dc-body:after{content:"";position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:56px;height:66px;background:white;border-radius:50%;z-index:1}
+
+/* Wearable anchors */
+.wear{position:absolute;z-index:20;pointer-events:none;left:50%;transform:translateX(-50%)}
+.wear.head{bottom:137px;font-size:45px;line-height:1}
+.wear.face{bottom:101px;font-size:33px;line-height:1}
+.wear.hand{bottom:38px;left:104%;font-size:38px;transform:translateX(-50%) rotate(-18deg);transform-origin:center bottom}
+
+/* Slight per-character fitting adjustments */
+.char-bunny .wear.head{bottom:137px;font-size:45px;line-height:1}
+.char-bunny .char-robot .wear.head{bottom:137px;font-size:45px;line-height:1}
+.char-penguin 
+
+/* More game-like world */
+#world:before{
+  content:"";
+  position:absolute;left:0;right:0;bottom:94px;height:100%;
+  background:
+    radial-gradient(circle at 12% 22%,rgba(255,255,255,.95) 0 3%,transparent 3.5%),
+    radial-gradient(circle at 18% 18%,rgba(255,255,255,.9) 0 4%,transparent 4.5%),
+    radial-gradient(circle at 72% 16%,rgba(255,255,255,.9) 0 3%,transparent 3.5%),
+    linear-gradient(155deg,transparent 0 46%,rgba(104,167,104,.25) 46% 58%,transparent 58%),
+    linear-gradient(205deg,transparent 0 52%,rgba(83,139,92,.22) 52% 67%,transparent 67%);
+  pointer-events:none;
+}
+.answer{
+  background:linear-gradient(#fff3a8,#ffd36f);
+  border-radius:14px 14px 10px 10px;
+}
+.answer:after{
+  content:"";
+  position:absolute;
+  left:12%;right:12%;bottom:-17px;height:18px;
+  background:#6fa84f;
+  border:3px solid var(--ink);
+  border-top:none;
+  border-radius:0 0 12px 12px;
+  z-index:-1;
+}
+#ground{
+  background:
+    repeating-linear-gradient(90deg,#8c5e39 0 34px,#7b4f30 34px 68px);
+}
+#ground:before{
+  content:"";
+  position:absolute;left:0;right:0;top:-18px;height:18px;
+  background:repeating-linear-gradient(90deg,#70bd58 0 28px,#5fa54b 28px 56px);
+  border-top:3px solid var(--ink);
+}
+
+@media(max-width:700px){#closetTop{grid-template-columns:1fr}#avatarStage{height:235px}#hud{gap:6px}.pill{padding:6px 9px;font-size:14px}}
+@media(max-height:740px){#staffCard{top:72px;height:270px}#staff{height:215px}#world{height:42vh}}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="hud">
+    <div class="pill">⭐ <span id="score">0</span></div>
+    <div class="pill">🪙 <span id="coins">0</span></div>
+    <div class="pill">Lv <span id="level">1</span> <span style="opacity:.65">•</span> <span id="xp">0/20</span></div>
+    <div class="pill">🔥 <span id="streak">0</span></div>
+    <div class="spacer"></div>
+    <button id="modeBtn" class="pill">🎮 Mode</button>
+    <button id="questsBtn" class="pill">🏆 Quests</button>
+    <button id="worldBtn" class="pill">🗺️ Worlds</button>
+    <button id="shopBtn" class="pill">🧥 Closet</button>
+    <button id="settingsBtn" class="pill">⚙️</button>
+  </div>
+
+  <div id="staffCard">
+    <div id="prompt">Jump to the matching note! <span id="modeTag"></span></div>
+    <canvas id="staff" width="1240" height="500"></canvas>
+  </div>
+
+  <div id="world">
+    <div id="message"></div>
+    <div id="playerWrap"></div>
+    <div id="ground"></div>
+    <div id="controls">
+      <button class="ctrl" id="leftBtn">◀</button>
+      <button class="ctrl" id="jumpBtn">▲</button>
+      <button class="ctrl" id="rightBtn">▶</button>
+    </div>
+  </div>
+
+  <div id="closetPanel" class="panel">
+    <button class="close" data-close="closetPanel">✕</button>
+    <h2>🧥 Character Closet</h2>
+    <div id="closetTop">
+      <div id="avatarStage"><div id="previewMount" class="avatarPreview"></div></div>
+      <div>
+        <div class="pill" style="display:inline-block">Coins: 🪙 <span id="shopCoins">0</span></div>
+        <div class="sectionTitle">Characters</div><div id="characterGrid" class="grid"></div>
+        <div class="sectionTitle">Hats, glasses & hand items</div><div id="itemGrid" class="grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modePanel" class="panel">
+    <button class="close" data-close="modePanel">✕</button>
+    <h2>🎮 Game Modes</h2>
+    <div id="modeGrid" class="grid"></div>
+  </div>
+
+
+  <div id="worldPanel" class="panel">
+    <button class="close" data-close="worldPanel">✕</button>
+    <h2>🗺️ World Map</h2><p style="font-weight:700">Each world has its own coins, level, streak, characters, and closet. Completing a world unlocks the next one, but your lifetime achievements stay with you.</p>
+    <div id="worldGrid" class="grid"></div>
+  </div>
+
+  <div id="questPanel" class="panel">
+    <button class="close" data-close="questPanel">✕</button>
+    <h2>🏆 Quests & Achievements</h2>
+    <div id="questList"></div>
+    <div class="sectionTitle">Achievements</div>
+    <div id="achievementList"></div>
+  </div>
+
+  <div id="settingsPanel" class="panel" style="width:min(420px,92vw)">
+    <button class="close" data-close="settingsPanel">✕</button>
+    <h2>⚙️ Parent Settings</h2>
+    <label>Note range</label>
+    <div id="rangeInfo" class="pill" style="display:inline-block">G3-G4</div>
+    <div style="margin:10px 0;font-weight:700">Answer labels randomly switch between letters, solfège, and both.</div>
+    <button id="resetBtn">Reset score & streak</button>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$('staff'),ctx=canvas.getContext('2d');
+const scoreEl=$('score'),coinsEl=$('coins'),streakEl=$('streak'),levelEl=$('level'),shopCoinsEl=$('shopCoins');
+const noteNames=['C','D','E','F','G','A','B'];
+const solfege={C:'Do',D:'Re',E:'Mi',F:'Fa',G:'Sol',A:'La',B:'Ti'};
+const ranges={'G2-G3':[43,55],'G3-G4':[55,67],'G4-G5':[67,79],'G2-G5':[43,79]};
+const chrom=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function midiName(m){return chrom[m%12]+(Math.floor(m/12)-1)}
+const midiToName={};for(let m=43;m<=79;m++){const n=midiName(m);if(!n.includes('#'))midiToName[m]=n}
+function naturals(lo,hi){return Object.keys(midiToName).map(Number).filter(m=>m>=lo&&m<=hi)}
+
+let currentWorld=localStorage.getItem('nq_world')||'meadow';
+let completedWorlds=JSON.parse(localStorage.getItem('nq_completed_worlds')||'[]');
+
+let lifetimeCorrect=+localStorage.getItem('nq_lifetime_correct')||0;
+let lifetimeWrong=+localStorage.getItem('nq_lifetime_wrong')||0;
+let lifetimeBest=+localStorage.getItem('nq_lifetime_best')||0;
+let achievements=JSON.parse(localStorage.getItem('nq_ach')||'[]');
+
+function defaultWorldState(){
+  return {
+    score:0,
+    coins:0,
+    streak:0,
+    correct:0,
+    wrong:0,
+    bestStreak:0,
+    owned:['snowman'],
+    equipped:{character:'snowman'},
+    quests:{},
+    gameMode:'classic',
+    noteStats:{}
+  };
+}
+function loadWorldState(worldId){
+  const raw=localStorage.getItem('nq_world_'+worldId);
+  let s=raw?JSON.parse(raw):defaultWorldState();
+  if(!s.owned) s.owned=['snowman'];
+  if(!s.equipped) s.equipped={character:'snowman'};
+  if(!s.quests) s.quests={};
+  if(!s.noteStats) s.noteStats={};
+  ['neck','ears','back'].forEach(k=>delete s.equipped[k]);
+  return s;
+}
+function saveWorldState(){
+  const s={
+    score,coins,streak,correct:totalCorrect,wrong:totalWrong,bestStreak,
+    owned,equipped,quests,gameMode,noteStats
+  };
+  localStorage.setItem('nq_world_'+currentWorld,JSON.stringify(s));
+}
+let worldState=loadWorldState(currentWorld);
+let score=worldState.score||0;
+let coins=worldState.coins||0;
+let streak=worldState.streak||0;
+let totalCorrect=worldState.correct||0;
+let totalWrong=worldState.wrong||0;
+let owned=worldState.owned||['snowman'];
+let equipped=worldState.equipped||{character:'snowman'};
+let quests=worldState.quests||{};
+let bestStreak=worldState.bestStreak||0;
+let gameMode=worldState.gameMode||'classic';
+let noteStats=worldState.noteStats||{};
+let currentMidi=60;
+let currentLetter='C';
+let answerSlots=[];
+let selectedSlot=3;
+let locked=false;
+
+
+const characters=[
+{id:'snowman',name:'Snowman',price:0},
+{id:'bunny',name:'Bunny',price:30},
+{id:'bear',name:'Bear',price:45},
+{id:'penguin',name:'Penguin',price:60},
+{id:'robot',name:'Robot',price:80}
+];
+const items=[
+{id:'topHat',name:'Top Hat',icon:'🎩',price:8,slot:'head'},
+{id:'crown',name:'Crown',icon:'👑',price:25,slot:'head'},
+{id:'cap',name:'Cap',icon:'🧢',price:12,slot:'head'},
+{id:'bow',name:'Bow',icon:'🎀',price:14,slot:'head'},
+{id:'flower',name:'Flower',icon:'🌸',price:9,slot:'head'},
+{id:'partyHat',name:'Party Hat',icon:'🥳',price:18,slot:'head'},
+{id:'glasses',name:'Glasses',icon:'👓',price:14,slot:'face'},
+{id:'sunglasses',name:'Cool Shades',icon:'🕶️',price:18,slot:'face'},
+{id:'star',name:'Star Wand',icon:'🪄',price:22,slot:'hand'},
+{id:'music',name:'Music Wand',icon:'🎵',price:16,slot:'hand'},
+{id:'candy',name:'Candy Cane',icon:'🍭',price:20,slot:'hand'},
+{id:'flowerWand',name:'Flower Wand',icon:'🌷',price:18,slot:'hand'}
+];
+const modes=[
+{id:'classic',name:'Classic',desc:'10 points + 1 coin per correct answer.'},
+{id:'streak',name:'Streak Rush',desc:'Extra coins for long streaks.'},
+{id:'treasure',name:'Treasure Hunt',desc:'Every 5 correct answers opens a treasure chest.'},
+{id:'speed',name:'Speed Stars',desc:'Fast correct answers earn bonus stars.'}
+];
+
+const worlds=[
+{id:'meadow',name:'Sunny Meadow',need:0,target:100,range:'G3-G4',desc:'Start here. A focused one-octave warm-up world.'},
+{id:'forest',name:'Music Forest',need:1,target:120,range:'G2-G4',desc:'Adds lower notes and a wider reading range.'},
+{id:'cave',name:'Crystal Cave',need:2,target:130,range:'G3-G5',desc:'Push upward into the treble staff.'},
+{id:'castle',name:'Sky Castle',need:3,target:150,range:'G2-G5',desc:'Full-range challenge from G2 to G5.'},
+{id:'moon',name:'Moonlight',need:4,target:160,range:'G2-G5',desc:'Full range with weak notes appearing more often.'}
+];
+
+
+
+
+function currentWorldDef(){return worlds.find(w=>w.id===currentWorld)}
+function level(){return Math.floor(totalCorrect/20)+1}
+function worldProgress(){return Math.min(totalCorrect,currentWorldDef().target)}
+function save(){
+  saveWorldState();
+  localStorage.setItem('nq_world',currentWorld);
+  localStorage.setItem('nq_completed_worlds',JSON.stringify(completedWorlds));
+  localStorage.setItem('nq_lifetime_correct',lifetimeCorrect);
+  localStorage.setItem('nq_lifetime_wrong',lifetimeWrong);
+  localStorage.setItem('nq_lifetime_best',lifetimeBest);
+  localStorage.setItem('nq_ach',JSON.stringify(achievements));
+}
+function refreshHud(){
+ scoreEl.textContent=score;coinsEl.textContent=coins;streakEl.textContent=streak;levelEl.textContent=level();
+ $('xp').textContent=worldProgress()+'/'+currentWorldDef().target;
+ shopCoinsEl.textContent=coins;
+ $('modeTag').textContent='• '+modes.find(m=>m.id===gameMode).name+' • '+worlds.find(w=>w.id===currentWorld).name;
+ applyWorldTheme();
+ if($('rangeInfo')) $('rangeInfo').textContent=currentWorldDef().range;
+}
+function labelFor(l,m){return m==='solfege'?solfege[l]:m==='both'?`${l} / ${solfege[l]}`:l}
+
+function avatarHTML(scale=1){
+ const ch=equipped.character||'snowman';
+ let features='';
+ if(ch==='snowman') features=`<div class="dc-nose"></div><div class="dc-button b1"></div><div class="dc-button b2"></div><div class="dc-button b3"></div>`;
+ if(ch==='bunny') features=`<div class="dc-ear l"></div><div class="dc-ear r"></div>`;
+ if(ch==='bear') features=`<div class="dc-bearEar l"></div><div class="dc-bearEar r"></div>`;
+ if(ch==='robot') features=`<div class="dc-robotAntenna"></div>`;
+ if(ch==='penguin') features=``;
+
+ let extras='';
+ const slotClass={head:'head',face:'face',hand:'hand'};
+ ['head','face','hand'].forEach(slot=>{
+   const id=equipped[slot];
+   if(id){
+     const it=items.find(x=>x.id===id);
+     if(it) extras+=`<div class="wear ${slotClass[slot]}">${it.icon}</div>`;
+   }
+ });
+
+ return `<div style="position:absolute;inset:0;transform:scale(${scale});transform-origin:center bottom">
+   <div class="dressCharacter char-${ch}">
+     <div class="dc-arm l"></div><div class="dc-arm r"></div>
+     <div class="dc-body"></div>
+     <div class="dc-head">
+       <div class="dc-eye l"></div><div class="dc-eye r"></div><div class="dc-mouth"></div>
+     </div>
+     ${features}${extras}
+   </div>
+ </div>`;
+}
+function renderPlayer(){$('playerWrap').innerHTML=avatarHTML(.72)}
+function renderPreview(){$('previewMount').innerHTML=avatarHTML(1.15)}
+
+function buildPlatforms(){
+ document.querySelectorAll('.answer').forEach(e=>e.remove());answerSlots=[];
+ const shuffled=[...noteNames].sort(()=>Math.random()-.5);const modesLab=['letters','solfege','both'];roundMode=modesLab[Math.floor(Math.random()*3)];
+ const usable=innerWidth*.92,start=innerWidth*.04,space=usable/7;
+ shuffled.forEach((letter,i)=>{const d=document.createElement('div');d.className='answer';d.dataset.letter=letter;d.textContent=labelFor(letter,roundMode);
+ const cx=start+space*(i+.5);d.style.left=cx+'px';d.style.transform='translateX(-50%)';$('world').appendChild(d);answerSlots.push({letter,centerX:cx,el:d})});
+ selectedSlot=3;movePlayer();
+}
+function movePlayer(){if(answerSlots.length)$('playerWrap').style.left=answerSlots[selectedSlot].centerX+'px'}
+function move(dir){if(locked)return;selectedSlot=Math.max(0,Math.min(6,selectedSlot+dir));movePlayer()}
+let roundStarted=Date.now();
+function jump(){
+ if(locked)return;locked=true;$('playerWrap').style.bottom='180px';
+ setTimeout(()=>{
+  const hit=answerSlots[selectedSlot],correct=hit.letter===currentLetter;
+  if(correct){
+   totalCorrect++;lifetimeCorrect++;streak++;bestStreak=Math.max(bestStreak,streak);lifetimeBest=Math.max(lifetimeBest,streak);score+=10;let gain=1;
+   const noteKey=midiToName[currentMidi];noteStats[noteKey]=noteStats[noteKey]||{right:0,wrong:0};noteStats[noteKey].right++;
+
+   if(gameMode==='streak')gain+=Math.floor(streak/5);
+   if(gameMode==='treasure' && totalCorrect%5===0){gain+=5;show('🎁 Treasure +5!')}
+   else if(gameMode==='speed' && Date.now()-roundStarted<2500){gain+=2;show('⚡ Fast +2!')}
+   else show(streak>=5?`🔥 ${streak} streak!`:'⭐ Nice!');
+   coins+=gain;checkAchievements();updateQuests(true);hit.el.style.transform='translateX(-50%) scale(1.14)';
+   checkWorldCompletion();save();refreshHud();setTimeout(newRound,430);
+  }else{
+   totalWrong++;lifetimeWrong++;streak=0;
+   const noteKey=midiToName[currentMidi];noteStats[noteKey]=noteStats[noteKey]||{right:0,wrong:0};noteStats[noteKey].wrong++;
+   updateQuests(false);show('Try again!');hit.el.style.transform='translateX(-50%) rotate(-5deg)';
+   save();refreshHud();setTimeout(()=>{hit.el.style.transform='translateX(-50%)';locked=false},420)
+  }
+  $('playerWrap').style.bottom='103px';
+ },170)
+}
+function show(t){const m=$('message');m.textContent=t;m.style.opacity=1;setTimeout(()=>m.style.opacity=0,750)}
+function weightedChoicesForWorld(){
+ const w=currentWorldDef();
+ const [lo,hi]=ranges[w.range];
+ const choices=naturals(lo,hi);
+ if(currentWorld!=='moon') return choices;
+ const weighted=[];
+ choices.forEach(m=>{
+   const key=midiToName[m];
+   const stat=noteStats[key]||{right:0,wrong:0};
+   const weakness=1+Math.max(0,stat.wrong-stat.right)+Math.floor(stat.wrong/2);
+   for(let i=0;i<Math.min(5,weakness);i++) weighted.push(m);
+ });
+ return weighted.length?weighted:choices;
+}
+function newRound(){
+ const choices=weightedChoicesForWorld();let next=currentMidi;
+ while(choices.length>1&&next===currentMidi)next=choices[Math.floor(Math.random()*choices.length)];
+ currentMidi=next;currentLetter=midiToName[currentMidi][0];buildPlatforms();drawStaff();roundStarted=Date.now();locked=false
+}
+function drawStaff(){
+ const W=canvas.width,H=canvas.height;
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#fff';
+ ctx.fillRect(0,0,W,H);
+
+ // Roomier staff geometry.
+ const gap=30;              // distance between staff lines
+ const half=gap/2;          // line-to-space distance
+ const trebleTop=70;
+ const trebleBottom=trebleTop+4*gap;   // E4
+ const bassTop=305;                    // A3
+ const bassBottom=bassTop+4*gap;       // G2
+ const x=650;
+
+ ctx.strokeStyle='#222';
+ ctx.lineWidth=4;
+
+ for(let i=0;i<5;i++){
+   const y=trebleTop+i*gap;
+   ctx.beginPath();ctx.moveTo(130,y);ctx.lineTo(W-70,y);ctx.stroke();
+ }
+ for(let i=0;i<5;i++){
+   const y=bassTop+i*gap;
+   ctx.beginPath();ctx.moveTo(130,y);ctx.lineTo(W-70,y);ctx.stroke();
+ }
+
+ // Clefs
+ ctx.fillStyle='#111';
+ ctx.font='130px serif';
+ ctx.fillText('𝄞',38,trebleTop+108);
+ ctx.font='106px serif';
+ ctx.fillText('𝄢',42,bassTop+90);
+
+ const idx={C:0,D:1,E:2,F:3,G:4,A:5,B:6};
+ const nm=midiToName[currentMidi];
+ const letter=nm[0];
+ const oct=+nm.slice(1);
+
+ function diatonicNumber(letter,octave){
+   return octave*7+idx[letter];
+ }
+
+ // Explicit clef anchors:
+ // Treble bottom line E4
+ // Bass top line A3
+ const n=diatonicNumber(letter,oct);
+ const E4=diatonicNumber('E',4);
+ const A3=diatonicNumber('A',3);
+
+ let y;
+ if(n>=E4){
+   y=trebleBottom-(n-E4)*half;
+ }else if(n<=A3){
+   y=bassTop+(A3-n)*half;
+ }else{
+   // Notes between the staves: D4, C4, B3
+   // Position these evenly between treble E4 and bass A3.
+   const between={
+     [diatonicNumber('D',4)]:trebleBottom+half,
+     [diatonicNumber('C',4)]:(trebleBottom+bassTop)/2,
+     [diatonicNumber('B',3)]:bassTop-half
+   };
+   y=between[n];
+ }
+
+ function ledger(yy){
+   ctx.beginPath();
+   ctx.moveTo(x-48,yy);
+   ctx.lineTo(x+48,yy);
+   ctx.stroke();
+ }
+
+ // Ledger lines above treble.
+ if(y<trebleTop){
+   for(let ly=trebleTop-gap;ly>=y-1;ly-=gap) ledger(ly);
+ }
+
+ // Ledger lines below bass.
+ if(y>bassBottom){
+   for(let ly=bassBottom+gap;ly<=y+1;ly+=gap) ledger(ly);
+ }
+
+ // Middle C ledger line.
+ if(letter==='C' && oct===4){
+   ledger(y);
+ }
+
+ // Note head + stem.
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.rotate(-.2);
+ ctx.beginPath();
+ ctx.ellipse(0,0,25,17,0,0,Math.PI*2);
+ ctx.fillStyle='#111';
+ ctx.fill();
+ ctx.restore();
+
+ ctx.lineWidth=5;
+ ctx.beginPath();
+ ctx.moveTo(x+20,y);
+ ctx.lineTo(x+20,y-88);
+ ctx.stroke();
+
+ // Parent range hint.
+ ctx.fillStyle='#666';
+ ctx.font='24px system-ui';
+ ctx.textAlign='right';
+ ctx.fillText('Range: '+currentWorldDef().range,W-35,34);
+ ctx.textAlign='left';
+}
+
+function renderCloset(){
+ renderPreview();shopCoinsEl.textContent=coins;
+ $('characterGrid').innerHTML='';characters.forEach(c=>{const b=document.createElement('button');b.className='cardBtn';
+ const own=owned.includes(c.id),eq=equipped.character===c.id;if(own)b.classList.add('owned');if(eq)b.classList.add('equipped');
+ b.innerHTML=`${c.name}<small>${eq?'Selected':own?'Owned — tap to use':c.price?`🪙 ${c.price}`:'Free'}</small>`;
+ b.onclick=()=>{if(!own){if(coins<c.price){show('Need more coins!');return}coins-=c.price;owned.push(c.id)}equipped.character=c.id;save();refreshHud();renderCloset();renderPlayer()};$('characterGrid').appendChild(b)});
+ $('itemGrid').innerHTML='';items.forEach(it=>{const b=document.createElement('button');b.className='cardBtn';const own=owned.includes(it.id),eq=equipped[it.slot]===it.id;
+ if(own)b.classList.add('owned');if(eq)b.classList.add('equipped');
+ b.innerHTML=`${it.icon} ${it.name}<small>${eq?'Wearing — tap to remove':own?'Owned — tap to wear':`🪙 ${it.price}`}</small>`;
+ b.onclick=()=>{if(!owned.includes(it.id)){if(coins<it.price){show('Need more coins!');return}coins-=it.price;owned.push(it.id)}
+ if(equipped[it.slot]===it.id)delete equipped[it.slot];else equipped[it.slot]=it.id;save();refreshHud();renderCloset();renderPlayer()};$('itemGrid').appendChild(b)})
+}
+
+function applyWorldTheme(){
+ const g=document.body;
+ const themes={
+  meadow:['#c7efff','#eefcff','#92d96f','#95613a'],
+  forest:['#bfe3d0','#e8f7e9','#5f9e63','#6f5336'],
+  cave:['#c9c8f6','#e7e4ff','#7a75a8','#514b68'],
+  castle:['#d7e9ff','#f8fbff','#a4c9df','#8d735f'],
+  moon:['#27365f','#586991','#536c63','#3d4158']
+ };
+ const th=themes[currentWorld]||themes.meadow;
+ g.style.setProperty('--sky1',th[0]);g.style.setProperty('--sky2',th[1]);g.style.setProperty('--grass',th[2]);g.style.setProperty('--soil',th[3]);
+}
+
+function completedIndex(){
+ let max=-1;
+ completedWorlds.forEach(id=>{
+   const i=worlds.findIndex(w=>w.id===id);
+   if(i>max) max=i;
+ });
+ return max;
+}
+function isWorldUnlocked(w){
+ const idx=worlds.findIndex(x=>x.id===w.id);
+ return idx===0 || completedWorlds.includes(worlds[idx-1].id);
+}
+function checkWorldCompletion(){
+ const w=currentWorldDef();
+ if(totalCorrect>=w.target && !completedWorlds.includes(w.id)){
+   completedWorlds.push(w.id);
+   localStorage.setItem('nq_completed_worlds',JSON.stringify(completedWorlds));
+   const idx=worlds.findIndex(x=>x.id===w.id);
+   if(idx<worlds.length-1) show('🏁 World complete! New world unlocked!');
+   else show('🏆 All worlds complete!');
+ }
+}
+function switchWorld(worldId){
+ saveWorldState();
+ currentWorld=worldId;
+ localStorage.setItem('nq_world',currentWorld);
+ worldState=loadWorldState(currentWorld);
+ score=worldState.score||0;
+ coins=worldState.coins||0;
+ streak=worldState.streak||0;
+ totalCorrect=worldState.correct||0;
+ totalWrong=worldState.wrong||0;
+ owned=worldState.owned||['snowman'];
+ equipped=worldState.equipped||{character:'snowman'};
+ quests=worldState.quests||{};
+ bestStreak=worldState.bestStreak||0;
+ gameMode=worldState.gameMode||'classic';
+ noteStats=worldState.noteStats||{};
+ renderPlayer();refreshHud();newRound();
+}
+function renderWorlds(){
+ const grid=$('worldGrid');grid.innerHTML='';
+ worlds.forEach((w,idx)=>{
+   const unlocked=isWorldUnlocked(w);
+   const completed=completedWorlds.includes(w.id);
+   const state=loadWorldState(w.id);
+   const progress=Math.min(state.correct||0,w.target);
+   const b=document.createElement('button');
+   b.className='cardBtn'+(w.id===currentWorld?' equipped':'');
+   b.disabled=!unlocked;
+   b.innerHTML=`${completed?'🏁':unlocked?'🌍':'🔒'} ${w.name}
+   <small>${w.desc}</small>
+   <small>${unlocked?`Progress: ${progress}/${w.target} • ${w.range}`:'Complete the previous world to unlock.'}</small>
+   <small>${w.id===currentWorld?'Current world':unlocked?'Tap to enter':''}</small>`;
+   b.onclick=()=>{switchWorld(w.id);renderWorlds();$('worldPanel').style.display='none'};
+   grid.appendChild(b);
+ });
+}
+
+function renderModes(){
+ $('modeGrid').innerHTML='';modes.forEach(m=>{const b=document.createElement('button');b.className='cardBtn'+(m.id===gameMode?' equipped':'');
+ b.innerHTML=`${m.name}<small>${m.desc}</small>`;b.onclick=()=>{gameMode=m.id;save();refreshHud();renderModes();$('modePanel').style.display='none';newRound()};$('modeGrid').appendChild(b)})
+}
+
+const questDefs=[
+{id:'daily10',name:'Warm-up',desc:'Get 10 correct answers.',target:10,reward:5},
+{id:'streak5',name:'On a Roll',desc:'Reach a 5-note streak.',target:5,reward:6},
+{id:'collector',name:'Shopping Spree',desc:'Own 5 closet items.',target:5,reward:8}
+];
+function questProgress(q){if(q.id==='daily10')return Math.min(totalCorrect%50,10);if(q.id==='streak5')return Math.min(bestStreak,5);if(q.id==='collector')return Math.min(owned.length-1,5);return 0}
+function updateQuests(){}
+function renderQuests(){
+ const ql=$('questList');ql.innerHTML='';
+ questDefs.forEach(q=>{const prog=questProgress(q),claimed=quests[q.id]==='claimed',done=prog>=q.target;const d=document.createElement('div');d.className='quest'+(done?' done':'');
+ d.innerHTML=`<b>${q.name}</b> — ${q.desc}<div class="progressRow"><div class="bar"><div style="width:${Math.min(100,prog/q.target*100)}%"></div></div><b>${prog}/${q.target}</b></div><div>Reward: 🪙 ${q.reward}</div>`;
+ if(done&&!claimed){const b=document.createElement('button');b.className='cardBtn';b.style.marginTop='8px';b.textContent='Claim reward';b.onclick=()=>{coins+=q.reward;quests[q.id]='claimed';save();refreshHud();renderQuests()};d.appendChild(b)}
+ if(claimed)d.innerHTML+='<div><b>✓ Claimed</b></div>';ql.appendChild(d)});
+ const achs=[['first','First Note','Answer 1 note correctly.'],['fifty','50 Notes','Answer 50 notes correctly across all worlds.'],['streak10','Hot Streak','Reach a 10-note streak.'],['fashion','Fashion Star','Own 8 closet items.']];
+ $('achievementList').innerHTML=achs.map(a=>`<span class="badge">${achievements.includes(a[0])?'🏅':'🔒'} ${a[1]}</span>`).join('');
+}
+function checkAchievements(){
+ const tests={first:lifetimeCorrect>=1,fifty:lifetimeCorrect>=50,streak10:lifetimeBest>=10,fashion:owned.length>=9};
+ for(const k in tests)if(tests[k]&&!achievements.includes(k)){achievements.push(k);coins+=5;show('🏅 Achievement +5!')}
+}
+
+function openPanel(id){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');$(id).style.display='block'}
+$('shopBtn').onclick=()=>{renderCloset();openPanel('closetPanel')};
+$('modeBtn').onclick=()=>{renderModes();openPanel('modePanel')};
+$('questsBtn').onclick=()=>{renderQuests();openPanel('questPanel')};
+$('worldBtn').onclick=()=>{renderWorlds();openPanel('worldPanel')};
+$('settingsBtn').onclick=()=>openPanel('settingsPanel');
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>$(b.dataset.close).style.display='none');
+$('resetBtn').onclick=()=>{score=0;streak=0;save();refreshHud()};
+$('leftBtn').onclick=()=>move(-1);$('rightBtn').onclick=()=>move(1);$('jumpBtn').onclick=jump;
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}if(e.key==='ArrowRight'){e.preventDefault();move(1)}if(['ArrowUp',' ','Enter'].includes(e.key)){e.preventDefault();jump()}});
+window.addEventListener('resize',buildPlatforms);
+
+renderPlayer();refreshHud();buildPlatforms();newRound();
+</script>
+</body>
+</html>
